@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KT Resolver Pro - Causa Raiz & PDF</title>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; padding: 0; }
+            .shadow-xl, .shadow-2xl { shadow: none !important; border: 1px solid #ccc !important; }
+        }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+    <div id="root">
+        <div class="flex items-center justify-center h-screen">
+            <p class="text-slate-400 font-sans animate-pulse">Iniciando Sistema KT...</p>
+        </div>
+    </div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const [passo, setPasso] = useState(0); 
+            const [analises, setAnalises] = useState([]);
+            const [promptGerado, setPromptGerado] = useState('');
+            const [form, setForm] = useState({
+                titulo: '', e_oque: '', ne_oque: '', e_onde: '', ne_onde: '', e_quando: '', ne_quando: '', distincao: '', causa: ''
+            });
+
+            useEffect(() => {
+                const salvo = localStorage.getItem('kt_v4_data');
+                if (salvo) setAnalises(JSON.parse(salvo));
+            }, []);
+
+            const salvar = () => {
+                if (!form.titulo) return alert("Dê um título ao problema.");
+                const nova = { ...form, id: Date.now(), data: new Date().toLocaleString() };
+                const lista = [...analises, nova];
+                setAnalises(lista);
+                localStorage.setItem('kt_v4_data', JSON.stringify(lista));
+                alert("Análise salva no histórico!");
+                setPasso(0);
+            };
+
+            const prepararPrompt = () => {
+                const texto = `Aja como um especialista em Análise de Falhas (Método Kepner-Tregoe).
+ANÁLISE DE DESVIO: ${form.titulo}
+---
+MATRIZ IS / IS NOT:
+- O QUE: É(${form.e_oque || 'N/A'}) | NÃO É(${form.ne_oque || 'N/A'})
+- ONDE: É(${form.e_onde || 'N/A'}) | NÃO É(${form.ne_onde || 'N/A'})
+- QUANDO: É(${form.e_quando || 'N/A'}) | NÃO É(${form.ne_quando || 'N/A'})
+---
+DISTINÇÕES/MUDANÇAS: ${form.distincao || 'Não informada'}
+HIPÓTESE ATUAL: ${form.causa || 'Em investigação'}
+
+Solicitação: Valide a lógica desta análise e sugira 3 testes práticos para confirmar a causa raiz.`.trim();
+                
+                setPromptGerado(texto);
+                navigator.clipboard.writeText(texto);
+                alert("Prompt gerado e copiado!");
+            };
+
+            const imprimirPDF = () => {
+                window.print();
+            };
+
+            // --- TELA: HOME ---
+            if (passo === 0) return (
+                <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center no-print">
+                    <h1 className="text-4xl font-black text-slate-800 mb-2 italic">KT RESOLVER <span className="text-blue-600">PRO</span></h1>
+                    <p className="text-slate-400 mb-8 uppercase text-xs tracking-widest font-bold">Análise de Problemas & IA</p>
+                    <div className="grid gap-3 w-full max-w-xs">
+                        <button onClick={() => setPasso(1)} className="bg-blue-600 text-white font-bold py-4 rounded-2xl shadow-lg">NOVA ANÁLISE</button>
+                        <button onClick={() => setPasso(3)} className="bg-white text-slate-600 font-bold py-3 rounded-2xl border">COMO FUNCIONA?</button>
+                        <button onClick={() => setPasso(2)} className="text-slate-400 text-sm mt-4 underline">Histórico ({analises.length})</button>
+                    </div>
+                </div>
+            );
+
+            // --- TELA: FORMULÁRIO ---
+            if (passo === 1) return (
+                <div className="max-w-5xl mx-auto py-8 px-4">
+                    <div className="bg-white p-8 rounded-3xl shadow-2xl border border-slate-200">
+                        <div className="flex justify-between items-center mb-6 no-print">
+                            <h2 className="font-black text-2xl text-slate-800 uppercase italic">Análise KT</h2>
+                            <button onClick={() => {setPasso(0); setPromptGerado('');}} className="text-slate-300 font-bold hover:text-red-500">FECHAR</button>
+                        </div>
+
+                        <div className="mb-8">
+                            <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Descrição do Problema</label>
+                            <input className="w-full p-4 mt-1 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-blue-500 outline-none text-xl font-bold" 
+                                value={form.titulo} onChange={e => setForm({...form, titulo: e.target.value})} placeholder="Ex: Quebra do eixo principal - Prensa 02" />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                            <div className="space-y-3">
+                                <h3 className="text-green-600 font-black text-sm italic uppercase tracking-tighter">É (Fatos Reais)</h3>
+                                <textarea placeholder="O QUE é?" className="w-full p-3 border rounded-xl h-24 bg-green-50/30" value={form.e_oque} onChange={e => setForm({...form, e_oque: e.target.value})} />
+                                <textarea placeholder="ONDE é?" className="w-full p-3 border rounded-xl h-24 bg-green-50/30" value={form.e_onde} onChange={e => setForm({...form, e_onde: e.target.value})} />
+                                <textarea placeholder="QUANDO ocorre?" className="w-full p-3 border rounded-xl h-24 bg-green-50/30" value={form.e_quando} onChange={e => setForm({...form, e_quando: e.target.value})} />
+                            </div>
+                            <div className="space-y-3">
+                                <h3 className="text-slate-400 font-black text-sm italic uppercase tracking-tighter">NÃO É (Contraste)</h3>
+                                <textarea placeholder="O QUE não é?" className="w-full p-3 border rounded-xl h-24 bg-slate-50" value={form.ne_oque} onChange={e => setForm({...form, ne_oque: e.target.value})} />
+                                <textarea placeholder="ONDE não é?" className="w-full p-3 border rounded-xl h-24 bg-slate-50" value={form.ne_onde} onChange={e => setForm({...form, ne_onde: e.target.value})} />
+                                <textarea placeholder="QUANDO está ok?" className="w-full p-3 border rounded-xl h-24 bg-slate-50" value={form.ne_quando} onChange={e => setForm({...form, ne_quando: e.target.value})} />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-6 mb-8">
+                            <div className="p-5 bg-amber-50 rounded-2xl border border-amber-100">
+                                <label className="font-black text-amber-800 text-xs uppercase mb-2 block">Distinções e Mudanças Recentes</label>
+                                <textarea className="w-full p-4 border rounded-xl h-28 bg-white" placeholder="O que mudou no processo?" value={form.distincao} onChange={e => setForm({...form, distincao: e.target.value})} />
+                            </div>
+                            <div className="p-5 bg-blue-50 rounded-2xl border border-blue-100">
+                                <label className="font-black text-blue-800 text-xs uppercase mb-2 block">Hipótese de Causa Raiz</label>
+                                <textarea className="w-full p-4 border rounded-xl h-28 bg-white font-bold text-blue-900" placeholder="Conclusão da equipe..." value={form.causa} onChange={e => setForm({...form, causa: e.target.value})} />
+                            </div>
+                        </div>
+
+                        {/* VISUALIZAÇÃO DO PROMPT */}
+                        {promptGerado && (
+                            <div className="mb-8 p-6 bg-purple-50 border-2 border-purple-200 rounded-3xl animate-in fade-in duration-500">
+                                <h4 className="text-purple-800 font-black text-sm mb-2 uppercase">Prompt Gerado para IA:</h4>
+                                <pre className="whitespace-pre-wrap text-sm text-purple-900 font-mono bg-white p-4 rounded-xl border border-purple-100">
+                                    {promptGerado}
+                                </pre>
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
+                            <button onClick={salvar} className="bg-green-600 text-white font-black py-4 rounded-2xl shadow-lg hover:bg-green-700 transition">SALVAR</button>
+                            <button onClick={prepararPrompt} className="bg-purple-600 text-white font-black py-4 rounded-2xl shadow-lg hover:bg-purple-700 transition uppercase text-sm italic tracking-tighter">Gerar & Ver Prompt</button>
+                            <button onClick={imprimirPDF} className="bg-slate-800 text-white font-black py-4 rounded-2xl shadow-lg hover:bg-slate-900 transition">IMPRIMIR / PDF</button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- TELA: HISTÓRICO ---
+            if (passo === 2) return (
+                <div className="max-w-2xl mx-auto py-10 px-6 font-sans">
+                    <div className="flex justify-between items-center mb-8">
+                        <h2 className="text-2xl font-black italic">Histórico</h2>
+                        <button onClick={() => setPasso(0)} className="text-blue-600 font-bold">Voltar</button>
+                    </div>
+                    {analises.length === 0 ? <p>Nenhum registro.</p> : analises.map(a => (
+                        <div key={a.id} className="bg-white p-5 rounded-3xl shadow-sm border mb-4 border-l-[10px] border-blue-500">
+                            <p className="font-black text-lg text-slate-800">{a.titulo}</p>
+                            <p className="text-xs text-slate-400 mb-2 uppercase">{a.data}</p>
+                            <div className="text-sm italic text-slate-600">Causa: {a.causa}</div>
+                        </div>
+                    ))}
+                </div>
+            );
+
+            // --- TELA: TUTORIAL ---
+            if (passo === 3) return (
+                <div className="max-w-2xl mx-auto py-12 px-6">
+                    <div className="bg-white p-10 rounded-[3rem] shadow-2xl border">
+                        <h2 className="text-3xl font-black text-blue-600 mb-6 italic underline">Método KT</h2>
+                        <p className="text-slate-600 mb-6 leading-relaxed">
+                            A análise de problemas <strong>Kepner-Tregoe</strong> baseia-se em fatos. 
+                            Não tente adivinhar. Compare o que está errado com o que está funcionando para isolar a causa.
+                        </p>
+                        <div className="space-y-4 text-sm font-medium text-slate-500">
+                            <p>✅ <strong>Identidade:</strong> Defina o que, onde, quando e a extensão.</p>
+                            <p>❌ <strong>Contraste:</strong> Compare com o que não tem o problema.</p>
+                            <p>💡 <strong>Distinção:</strong> Foque no que mudou ou é único na falha.</p>
+                        </div>
+                        <button onClick={() => setPasso(0)} className="mt-10 w-full bg-blue-600 text-white py-4 rounded-2xl font-bold">ENTENDI</button>
+                    </div>
+                </div>
+            );
+        }
+
+        window.onload = () => {
+            const root = ReactDOM.createRoot(document.getElementById('root'));
+            root.render(<App />);
+        };
+    </script>
+</body>
+</html>
